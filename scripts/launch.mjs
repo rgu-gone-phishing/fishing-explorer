@@ -1,4 +1,5 @@
 import {dirname,resolve} from 'node:path';
+import {realpathSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {launchOptions,startupMessage,assertSeparateWorkspace} from './launch-config.mjs';
 const appRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -25,4 +26,4 @@ export async function launch(args=process.argv.slice(2)){
  let stopping=false;const stop=async()=>{if(stopping)return;stopping=true;try{await app.close();process.exit(0);}catch{console.error('Shutdown could not save all state. Preserve the data directory and run diagnostics before restarting.');process.exit(1);}};
  process.once('SIGINT',stop);process.once('SIGTERM',stop);return null;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){const code=await launch();if(code!==null)process.exitCode=code;}
+if(process.argv[1]&&realpathSync(resolve(process.argv[1]))===realpathSync(fileURLToPath(import.meta.url))){const code=await launch();if(code!==null)process.exitCode=code;}

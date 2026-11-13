@@ -89,6 +89,7 @@
     "shared/geometry.mjs",
     "shared/infrastructure.mjs",
     "shared/insights.mjs",
+    "shared/local-confidence.mjs",
     "shared/reference-layers.mjs",
     "shared/regions.mjs",
     "shared/saved-analysis.mjs",

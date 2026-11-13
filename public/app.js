@@ -14,7 +14,9 @@ import {SOURCES,GROUP_LABELS,measure,rowGroup,portDistanceSuffix} from '/shared/
 import {setupComparisons} from '/comparison.js';
 import {createAreaEditor,setReferenceLayers} from '/map.js';
 import {normalizeGeometry,boundsOf} from '/shared/geometry.mjs';
+import {ILLUSTRATIVE_CONFIDENCE_EXAMPLES,illustrativeConfidence} from '/shared/local-confidence.mjs';
 const $=id=>document.getElementById(id);
+for(const example of ILLUSTRATIVE_CONFIDENCE_EXAMPLES){const assessment=illustrativeConfidence(example),tr=document.createElement('tr');for(const value of [example.claim,`${example.source} · ${example.date} · ${example.resolution}`,String(example.independentChecks),`${assessment.category} · ${assessment.rule}`]){const td=document.createElement('td');td.textContent=value;tr.append(td);}$('local-confidence-examples').append(tr);}
 let reuseController=null;let healthController=null;let infrastructureController=null;let namedBoundary=null;let customGeometry=null;let areaEditor=null;let extractAnalysis=null;let artifactOpenSerial=0;let comparisons=null;let batchController=null;let vesselExplorer=null;let workspaceController=null;let workspaceView='extract';let selectedArtifactId=null;let previewController=null;
 const form=$('query');let active=false;
 const status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error);};
@@ -68,7 +70,7 @@ async function refreshJobs(){
   const a=document.createElement('article');a.className='job';a.dataset.jobId=job.id;a.tabIndex=-1;
   const d=document.createElement('div'),title=document.createElement('strong'),p=document.createElement('p');
   title.textContent=`${job.batchId?'Batch chunk · ':''}${job.query.start} → ${job.query.end} · ${SOURCES[job.query.source]?.label||job.query.source}`;
-  a.setAttribute('aria-label',title.textContent);p.textContent=`${job.query.grid}° / ${job.query.interval.toLowerCase()} · ${job.status}${portDistanceSuffix(job.query)}${job.rows!==undefined?` · ${job.rows} rows`:''}`;d.append(title,p);const identity=document.createElement('p');identity.className='hint';identity.textContent=`Local record ${job.id.slice(0,8)} · ${job.createdAt||'creation time not recorded'}${job.importedFrom?' · imported source '+job.importedFrom:''}`;d.append(identity);
+  a.setAttribute('aria-label',title.textContent);p.textContent=`${job.query.grid}° / ${job.query.interval.toLowerCase()} · ${job.status}${portDistanceSuffix(job.query)}${job.rows!==undefined?` · ${job.rows} rows`:''}`;d.append(title,p);const identity=document.createElement('p');identity.className='hint';identity.textContent=`Local record ${job.id.slice(0,8)} · ${job.importedFrom?'imported at ':'created at '}${job.createdAt||'time not recorded'}${job.importedFrom?' · imported source '+job.importedFrom:''}`;d.append(identity);
   if(job.error){const e=document.createElement('p');e.textContent=job.error;d.append(e);}
   if(job.recovery){const e=document.createElement('p');e.className='hint';e.textContent=`Recovery: ${job.recovery.state} · checked ${job.recovery.checkedAt}${job.recovery.summary?` · ${job.recovery.summary.rows} candidate rows`:''}`;d.append(e);}
   if(job.retryAfter?.notBefore){const wait=document.createElement('p');wait.className='hint';wait.textContent=`Provider retry wait: until ${job.retryAfter.notBefore}. New attempts remain manual.`;d.append(wait);}
