@@ -30,6 +30,10 @@ import { ExplorerStore } from './explorer.mjs';
 import { JobStore } from './jobs.mjs';
 import { compareArtifacts } from './comparison.mjs';
 import { hash,encodeCSV } from './domain.mjs';
+const fileSlug=value=>String(value??'').normalize('NFKD').replace(/[^A-Za-z0-9.]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const lastDay=end=>{const t=Date.parse(`${end}T00:00:00Z`);return Number.isFinite(t)?new Date(t-86400000).toISOString().slice(0,10):end;};
+function exportName(artifact,id,kind,extension,selection={}){const q=artifact?.query||{},end=selection.end||q.end;return ['fishing-explorer',q.source,`${selection.start||q.start}_to_${lastDay(end)}_incl`,selection.group,selection.time&&'label-'+selection.time,String(id).slice(0,8),kind].map(fileSlug).filter(Boolean).join('_')+'.'+extension;}
+
 const here=dirname(fileURLToPath(import.meta.url));
 const equal=(a,b)=>typeof a==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export async function start({port=4310,workspace=resolve('local-data'), fetchImpl=fetch, initialToken=''}={}) {
@@ -214,18 +218,18 @@ export async function start({port=4310,workspace=resolve('local-data'), fetchImp
           if(match[2]==='/raster-preview')return send(200,((m)=>({id:m.id,metadata:m.metadata}))(prepareRaster(artifact,Object.fromEntries(url.searchParams))));
           if(match[2]==='/raster'){
             const {expected,...options}=Object.fromEntries(url.searchParams),result=rasterPackage(artifact,options,{expected,sourceBytes:await sourceBundleBytes(store,match[1],artifact)});
-            res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="extract-${match[1]}-${result.model.id.slice(0,12)}-GIS.zip"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+            res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${exportName(artifact,match[1],'geotiff','zip',options)}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
             await pipeline(Readable.from(zipEntries(result.entries)),res);return;
           }
           if(match[2]==='/documentation')return send(200,handoffDocumentation(artifact.query,documentationContext(artifact)));
-          if(match[2]==='/selection'){const result=selectionPackage(artifact,Object.fromEntries(url.searchParams),await sourceBundleBytes(store,match[1],artifact));res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="extract-${match[1]}-selected-view.zip"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});await pipeline(Readable.from(zipEntries(result.entries)),res);return;}
+          if(match[2]==='/selection'){const result=selectionPackage(artifact,Object.fromEntries(url.searchParams),await sourceBundleBytes(store,match[1],artifact));res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${exportName(artifact,match[1],'selection','zip',Object.fromEntries(url.searchParams))}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});await pipeline(Readable.from(zipEntries(result.entries)),res);return;}
           if(match[2]==='/package'){
             const result=buildExtractPackage(artifact,await sourceBundleBytes(store,match[1],artifact));
-            res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="extract-${match[1]}-documented.zip"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+            res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${exportName(artifact,match[1],'full-extract','zip')}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
             await pipeline(Readable.from(zipEntries(result.entries)),res);return;
           }
-          if(['/figure','/report'].includes(match[2])){const model=extractReport(artifact,Object.fromEntries(url.searchParams)),svg=match[2]==='/figure';res.setHeader('Content-Disposition',`attachment; filename="extract-${match[1]}-${model.id.slice(0,12)}.${svg?'svg':'html'}"`);return send(200,svg?await reportSvg(model):await reportHtml(model),svg?'image/svg+xml':'text/html');}
-          if(match[2])res.setHeader('Content-Disposition',`attachment; filename="fishing-explorer-${match[1]}.json"`);
+          if(['/figure','/report'].includes(match[2])){const model=extractReport(artifact,Object.fromEntries(url.searchParams)),svg=match[2]==='/figure';res.setHeader('Content-Disposition',`attachment; filename="${exportName(artifact,match[1],svg?'figure':'summary',svg?'svg':'html',Object.fromEntries(url.searchParams))}"`);return send(200,svg?await reportSvg(model):await reportHtml(model),svg?'image/svg+xml':'text/html');}
+          if(match[2])res.setHeader('Content-Disposition',`attachment; filename="${exportName(artifact,match[1],'bundle','json')}"`);
           return send(200,artifact);
         }
         return send(404,{error:'Unknown operation.'});

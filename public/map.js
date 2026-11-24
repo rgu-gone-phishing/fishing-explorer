@@ -48,13 +48,17 @@ function createMap(id){
 export function createAreaEditor({onChange,onError,onViewChange=()=>{}}){
  const map=createMap('area-map');const area=L.geoJSON(null,{interactive:false,style:{color:'#007b74',weight:2,fillOpacity:0.12}}).addTo(map);
  map.on('moveend',onViewChange);
- let drawing=false,points=[],draft=null,previewLayer=null,renderedGeometry=null;
+ let drawing=false,drawMode='polygon',points=[],draft=null,previewLayer=null,renderedGeometry=null;
  const previewWatchers=[];map.on('zoomend',()=>previewWatchers.forEach(fn=>fn()));
  const message=document.getElementById('area-map-message');
  function updateDraft(){if(draft)map.removeLayer(draft);draft=L.polyline(points,{color:'#a85c16',weight:3}).addTo(map);message.textContent=`${points.length} vertices selected. Finish with at least three vertices.`;}
- function stop(){drawing=false;points=[];if(draft)map.removeLayer(draft);draft=null;document.getElementById('draw-area').setAttribute('aria-pressed','false');}
- map.on('click',e=>{if(!drawing)return;points.push([Number(e.latlng.lat.toFixed(6)),Number(e.latlng.lng.toFixed(6))]);updateDraft();});
- document.getElementById('draw-area').addEventListener('click',()=>{stop();drawing=true;document.getElementById('draw-area').setAttribute('aria-pressed','true');message.textContent='Click polygon vertices on the map, then Finish polygon. Coordinate entry and GeoJSON import are also available.';});
+ function drawControls(){for(const id of ['undo-vertex','finish-area'])document.getElementById(id).hidden=!(drawing&&drawMode==='polygon');document.getElementById('cancel-draw').hidden=!drawing;document.getElementById('draw-rectangle').setAttribute('aria-pressed',String(drawing&&drawMode==='rect'));document.getElementById('draw-area').setAttribute('aria-pressed',String(drawing&&drawMode==='polygon'));map.getContainer().style.cursor=drawing?'crosshair':'';}
+ function stop(){drawing=false;points=[];if(draft)map.removeLayer(draft);draft=null;drawControls();}
+ const cornerBox=([a,b],[c,d])=>{const w=Math.max(-180,Math.min(b,d)),e=Math.min(180,Math.max(b,d)),south=Math.max(-85,Math.min(a,c)),n=Math.min(85,Math.max(a,c));return [w,south,e,n].map(v=>Number(v.toFixed(4)));};
+ map.on('mousemove',e=>{if(!drawing||drawMode!=='rect'||points.length!==1)return;if(draft)map.removeLayer(draft);draft=L.rectangle([points[0],[e.latlng.lat,e.latlng.lng]],{color:'#a85c16',weight:2,fill:false,dashArray:'4 4',interactive:false}).addTo(map);});
+ map.on('click',e=>{if(!drawing)return;points.push([Number(e.latlng.lat.toFixed(6)),Number(e.latlng.lng.toFixed(6))]);if(drawMode==='rect'){if(points.length===1){message.textContent='First corner set. Click the opposite corner.';return;}const [w,south,east,n]=cornerBox(points[0],points[1]);stop();if(!(east>w&&n>south)){onError('The rectangle needs two different corners.');return;}onChange(null,[w,south,east,n]);message.textContent=`Rectangle applied: lon ${w} to ${east}, lat ${south} to ${n}. Saved extracts are unchanged.`;return;}updateDraft();});
+ document.getElementById('draw-rectangle').addEventListener('click',()=>{const was=drawing&&drawMode==='rect';stop();if(was){message.textContent='Drawing cancelled. Existing analysis area unchanged.';return;}drawing=true;drawMode='rect';drawControls();message.textContent='Click one corner of the rectangle on the map, then the opposite corner.';});
+ document.getElementById('draw-area').addEventListener('click',()=>{stop();drawing=true;drawMode='polygon';drawControls();message.textContent='Click polygon vertices on the map, then Finish polygon. Coordinate entry and GeoJSON import are also available.';});
  document.getElementById('undo-vertex').addEventListener('click',()=>{if(drawing){points.pop();updateDraft();}});
  document.getElementById('cancel-draw').addEventListener('click',()=>{stop();message.textContent='Drawing cancelled. Existing analysis area unchanged.';});
  document.getElementById('finish-area').addEventListener('click',()=>{
@@ -67,10 +71,11 @@ export function createAreaEditor({onChange,onError,onViewChange=()=>{}}){
  world().then(data=>{
   const list=document.getElementById('country-names');
   for(const f of data.features.slice().sort((a,b)=>a.properties.name.localeCompare(b.properties.name))){const option=document.createElement('option');option.value=f.properties.name;list.append(option);}
+  document.getElementById('country-search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();document.getElementById('find-country').click();}});
   document.getElementById('find-country').addEventListener('click',()=>{
    const name=document.getElementById('country-search').value.toLowerCase();const f=data.features.find(f=>f.properties.name.toLowerCase()===name);
-   if(!f)return onError('Choose a country name from the list.');
-   map.fitBounds(L.geoJSON(f).getBounds());message.textContent='Country used for map navigation only. Select an analysis area separately.';
+   if(!f){message.textContent='Country not found. Choose a name from the suggestions list.';return onError('Choose a country name from the list.');}
+   const g=f.geometry,parts=g.type==='MultiPolygon'?g.coordinates:[g.coordinates],size=poly=>{let w=180,e=-180,so=90,n=-90;for(const [x,y] of poly[0]){w=Math.min(w,x);e=Math.max(e,x);so=Math.min(so,y);n=Math.max(n,y);}return (e-w)*(n-so)*Math.cos((so+n)/2*Math.PI/180);},main=parts.reduce((a,b)=>size(b)>size(a)?b:a);map.fitBounds(L.geoJSON({type:'Polygon',coordinates:main}).getBounds(),{padding:[20,20]});message.textContent=`Showing ${f.properties.name}${parts.length>1?' (main territory)':''}. This only moves the map: use Draw rectangle, Draw polygon or Use visible bounds to set the analysis area.`;
   });
  }).catch(()=>{});
  return {

@@ -14,7 +14,7 @@ export function setupBatches({api,getQuery,onError,openArtifact,openBatch,onImpo
  const fingerprint=()=>JSON.stringify(input());
  function invalidate(){
   if(reviewed&&reviewed.fingerprint!==fingerprint()){$('batch-plan-stale').textContent='Settings changed. Review the new partition plan before starting.';reviewed=null;savedId=null;}
-  $('run').textContent=$('batch-mode').checked?'Find data for reviewed plan →':'Find saved or retrieve →';
+  $('run').textContent=$('batch-mode').checked?'Find data for reviewed plan →':'Get data →';
   $('run').disabled=$('batch-mode').checked&&!reviewed;onPlanChange();
  }
  $('batch-mode').addEventListener('change',()=>{$('batch-controls').hidden=!$('batch-mode').checked;$('batch-plan').hidden=!$('batch-mode').checked||!reviewed;invalidate();});

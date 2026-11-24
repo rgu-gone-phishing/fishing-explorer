@@ -22,7 +22,9 @@ export function validate(input, {maxDays} = {}) {
   if (!validDate(input.start) || !validDate(input.end)) throw Error('Enter valid ISO dates.');
   const days = (Date.parse(input.end) - Date.parse(input.start)) / 86400000;
   // A conservative application limit, not a claimed upstream maximum.
-  if (days < 1 || days > (maxDays ?? (synthetic ? 31 : 366))) throw Error(`Choose 1–${maxDays ?? (synthetic ? 31 : 366)} days, with an exclusive end date.`);
+  const dayLimit = maxDays ?? (synthetic ? 31 : 366);
+  if (days < 1) throw Error('The end date must be after the start date. The end day itself is not included, so one day needs an end date of the next day.');
+  if (days > dayLimit) throw Error(`This period is ${days} days; choose at most ${dayLimit} days (end day not included)${maxDays ? '' : synthetic ? ' for synthetic data' : ' per live report, or use a historical batch for longer periods'}.`);
   if (!synthetic && (input.start < source.start || Date.parse(input.end) > Date.now())) throw Error(`This source supports dates from ${source.start} to today. Recent data may be unavailable.`);
   const grid = Number(input.grid);
   if (![0.1, 0.01].includes(grid)) throw Error('Choose a supported grid.');

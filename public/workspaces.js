@@ -49,7 +49,7 @@ export function setupWorkspaces({api,capture,restore,setLayers,showLayer,onError
   try{
    const state=capture(),f=new FormData(event.target),refs=[...references.values()].map(({kind,id,label})=>({kind,id,label}));for(const id of selectedLayers){const layer=layers.find(l=>l.id===id);refs.push({kind:'layer',id,label:layer?.metadata.title||'Reference layer'});}
    const result=await api('/api/studies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...state,id:opened?.studyId,baseRevisionId:opened?.latestRevisionId,title:f.get('title'),notes:f.get('notes'),references:refs})});
-   opened=result;savedSignature=submittedSignature;await refresh();$('study-picker').value=result.studyId;revisions();$('export-study').hidden=false;$('export-study').href=`/api/studies/${result.studyId}/export?revision=${result.revision.id}`;$('study-status').textContent='New revision saved locally. Existing revisions and data are unchanged.';markDirty();
+   opened=result;savedSignature=submittedSignature;await refresh();$('study-picker').value=result.studyId;revisions();$('export-study').hidden=false;$('export-study').href=`/api/studies/${result.studyId}/export?revision=${result.revision.id}`;document.dispatchEvent(new CustomEvent('study-saved'));$('study-status').textContent='New revision saved locally. Existing revisions and data are unchanged.';markDirty();
   }catch(e){onError(e.message);}finally{setBusy(false);}
  });
  $('import-study').addEventListener('change',async event=>{if(operationBusy)return;setBusy(true);try{const file=event.target.files[0];if(!file)return;if(file.size>16*1024*1024)throw Error('Study plan exceeds 16 MiB.');const value=await api('/api/studies/import',{method:'POST',headers:{'Content-Type':'application/json'},body:await file.text()});await refresh();await applyOpened(value);}catch(e){onError(e.message);}finally{event.target.value='';setBusy(false);}});
@@ -65,5 +65,5 @@ export function setupWorkspaces({api,capture,restore,setLayers,showLayer,onError
   }catch(e){onError(e.message);}finally{button.disabled=false;}
  });
  $('import-layer-backup').addEventListener('change',async event=>{try{const file=event.target.files[0];if(!file)return;if(file.size>32*1024*1024)throw Error('Reference backup exceeds 32 MiB.');await api('/api/layers/import-backup',{method:'POST',headers:{'Content-Type':'application/json'},body:await file.text()});await refresh();$('layer-status').textContent='Reference backup restored with its original identifier and checksums.';}catch(e){onError(e.message);}finally{event.target.value='';}});
- return {refresh,markDirty,async restoreLast(){const last=await api('/api/studies/last');if(last){await refresh();await applyOpened(last);}}};
+ return {refresh,markDirty,async restoreLast(){const last=await api('/api/studies/last');if(last){await refresh();await applyOpened(last);return true;}return false;}};
 }
