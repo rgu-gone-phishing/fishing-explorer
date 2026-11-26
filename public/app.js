@@ -217,3 +217,13 @@ document.addEventListener('study-saved',()=>{const t=Date.now()+1;remember({stud
 document.querySelector('main').inert=false;
 
 setupBulkInfrastructure({api,getQuery:query,onError:message=>status(message,true)});
+
+// Info tooltips: fixed-position so tables and panels never clip them; kept inside the viewport.
+function placeTip(info){const tip=info.querySelector(':scope>.tip');if(!tip)return;const r=info.getBoundingClientRect(),w=Math.min(320,innerWidth-16),left=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8));tip.style.width=`${w}px`;tip.style.left=`${left}px`;const h=tip.offsetHeight,below=r.bottom+8;tip.style.top=`${below+h>innerHeight-8&&r.top-8-h>=8?r.top-8-h:below}px`;}
+const activeInfo=target=>target instanceof Element?target.closest('.info'):null;
+document.addEventListener('pointerover',e=>{const info=activeInfo(e.target);if(info)placeTip(info);});
+document.addEventListener('focusin',e=>{const info=activeInfo(e.target);if(info)placeTip(info);});
+// An icon inside a <label> must not open a file picker or toggle the control.
+document.addEventListener('click',e=>{if(activeInfo(e.target))e.preventDefault();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeInfo(document.activeElement))document.activeElement.blur();});
+addEventListener('scroll',()=>{const info=document.querySelector('.info:hover,.info:focus');if(info)placeTip(info);},{passive:true,capture:true});
